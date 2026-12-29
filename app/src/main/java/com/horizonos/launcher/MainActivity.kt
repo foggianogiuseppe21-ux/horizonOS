@@ -26,16 +26,16 @@ class MainActivity : ComponentActivity() {
             var step by rememberSaveable { mutableIntStateOf(-1) }
             var played by rememberSaveable { mutableStateOf(false) }
             val screen = if (done) Screen.HOME else if (step < 0) Screen.WELCOME else Screen.SETUP
-            val light = screen != Screen.WELCOME && !palette(prefs).dark
+            val light = screen == Screen.HOME && !palette(prefs).dark
             val view = LocalView.current
             SideEffect { WindowCompat.getInsetsController(window, view).run {
                 isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
             val m = prefs.motion
-            Box(Modifier.fillMaxSize().background(palette(prefs).bg)) {
+            Box(Modifier.fillMaxSize().background(Tokens.Black)) {
                 AnimatedContent(screen, transitionSpec = {
-                    val entering = targetState == Screen.HOME
-                    (fadeIn(m.spec()) + scaleIn(m.spec(), initialScale = if (entering) .85f else .97f))
-                        .togetherWith(fadeOut(m.spec()) + scaleOut(m.spec(), targetScale = if (entering) 1.25f else 1f))
+                    if (targetState == Screen.HOME) EnterTransition.None togetherWith ExitTransition.None else
+                    (fadeIn(m.spec()) + scaleIn(m.spec(), initialScale = .97f))
+                        .togetherWith(fadeOut(m.spec()))
                 }, label = "screen") { s ->
                     when (s) {
                         Screen.WELCOME -> Welcome(played, { played = true }) { step = 0 }
@@ -52,11 +52,8 @@ class MainActivity : ComponentActivity() {
 /** Temporary. Phase 2 replaces this with the real Home Screen. */
 @Composable
 private fun Landing(p: Prefs, onReset: () -> Unit) {
-    val c = palette(p)
-    Column(Modifier.fillMaxSize().background(c.bg).safeDrawingPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Setup complete", color = c.text, fontSize = 24.sp)
-        HomePreview(p, Modifier.weight(1f).padding(vertical = 20.dp))
-        OutlinedButton(onReset) { Text("Run setup again", color = c.text) }
+    Box(Modifier.fillMaxSize()) {
+        PhonePreview(p, Modifier.fillMaxSize(), { 1f })
+        TextButton(onReset, Modifier.align(BiasAlignment(0f, .57f))) { Text("Run setup again", color = palette(p).text) }
     }
 }

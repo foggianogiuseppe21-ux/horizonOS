@@ -16,14 +16,14 @@ import kotlinx.coroutines.launch
 
 private fun c(v: Long) = Color(v)
 
-/** Original H symbol geometry recreated as vector strokes. */
+/** Geometry traced from the supplied symbol (1254 px artboard). */
 @Composable
-fun HLogo(modifier: Modifier, left: () -> Float, diagonal: () -> Float, right: () -> Float) {
+fun HLogo(modifier: Modifier, left: () -> Float, diagonal: () -> Float, right: () -> Float, sweep: () -> Float) {
     val ribbon = remember { Path().apply {
         moveTo(421f, 742f); lineTo(780f, 497f); cubicTo(833f, 461f, 855f, 448f, 855f, 412f)
         lineTo(855f, 537f); lineTo(492f, 785f); cubicTo(443f, 819f, 421f, 832f, 421f, 872f); close()
     } }
-    Canvas(modifier.aspectRatio(435f / 708f)) {
+    Canvas(modifier.aspectRatio(435f / 708f).graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
         val k = size.width / 435f
         scale(k, k, Offset.Zero) { translate(-420f, -272f) {
             val l = left(); val d = diagonal(); val r = right()
@@ -38,10 +38,16 @@ fun HLogo(modifier: Modifier, left: () -> Float, diagonal: () -> Float, right: (
                     .65f to c(0xFF07308F), 1f to c(0xFF2A88F6), start = Offset(421f, 820f), end = Offset(855f, 470f)))
             }
         } }
+        val s = sweep()
+        if (s > 0f && s < 1f) {
+            val x = -size.width + 3f * size.width * s
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(.5f), Color.Transparent),
+                Offset(x - size.width * .5f, 0f), Offset(x + size.width * .5f, size.width * .5f)), blendMode = BlendMode.SrcAtop)
+        }
     }
 }
 
-/** Intro and welcome are one composition driven by one clock. */
+/** Intro and welcome are one composition driven by one clock, so nothing is swapped or reset. */
 @Composable
 fun Welcome(alreadyPlayed: Boolean, onPlayed: () -> Unit, onStart: () -> Unit) {
     val t = remember { Animatable(if (alreadyPlayed) 1f else 0f) }
@@ -49,7 +55,7 @@ fun Welcome(alreadyPlayed: Boolean, onPlayed: () -> Unit, onStart: () -> Unit) {
     val ease = remember { CubicBezierEasing(.3f, 0f, .1f, 1f) }
     fun phase(a: Float, b: Float) = ease.transform(((t.value - a) / (b - a)).coerceIn(0f, 1f))
     val ready by remember { derivedStateOf { t.value > .9f } }
-    LaunchedEffect(Unit) { t.animateTo(1f, tween(((1f - t.value) * 3200).toInt(), easing = LinearEasing)) }
+    LaunchedEffect(Unit) { t.animateTo(1f, tween(((1f - t.value) * 2400).toInt(), easing = LinearEasing)) }
     LaunchedEffect(ready) { if (ready) onPlayed() }
 
     Box(Modifier.fillMaxSize().background(Color.Black)
@@ -63,30 +69,21 @@ fun Welcome(alreadyPlayed: Boolean, onPlayed: () -> Unit, onStart: () -> Unit) {
         .safeDrawingPadding().padding(28.dp)) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             HLogo(Modifier.width(112.dp).graphicsLayer {
-                val lift = phase(.56f, .84f)
+                val lift = phase(.55f, .82f)
                 translationY = (1f - lift) * 90.dp.toPx()
                 scaleX = 1.3f - .3f * lift; scaleY = scaleX
-            }, { phase(.03f, .34f) }, { phase(.2f, .52f) }, { phase(.38f, .66f) })
+            }, { phase(.1f, .31f) }, { phase(.31f, .5f) }, { phase(.1f, .31f) }, { phase(.5f, .73f) })
             Spacer(Modifier.height(36.dp))
-            Text("HORIZON", Modifier.graphicsLayer {
-                alpha = phase(.66f, .9f)
-                translationX = (1f - phase(.66f, .88f)) * -24.dp.toPx()
-            }, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 7.sp)
-            Text("OS", Modifier.graphicsLayer { alpha = phase(.72f, .92f) },
-                color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp)
-            Text("BREAK EVERY HORIZON.", Modifier.padding(top = 18.dp).graphicsLayer {
-                alpha = phase(.74f, .92f); translationY = (1f - alpha) * 16.dp.toPx()
-            }, color = Color.White, fontSize = 13.sp, letterSpacing = 4.sp)
-            Text("A few quick choices make this space yours.", Modifier.padding(top = 20.dp).graphicsLayer {
-                alpha = phase(.8f, .96f); translationY = (1f - alpha) * 16.dp.toPx()
-            }, color = Color.White.copy(.65f), fontSize = 15.sp, textAlign = TextAlign.Center)
+            Text("HORIZON OS", Modifier.padding(top = 2.dp)
+                .graphicsLayer { alpha = phase(.68f, .82f); translationX = (1f - phase(.68f, .82f)) * -24.dp.toPx() },
+                color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 5.sp)
+            fun Modifier.rise(a: Float, b: Float) = graphicsLayer { alpha = phase(a, b); translationY = (1f - alpha) * 16.dp.toPx() }
+            Text("BREAK EVERY HORIZON.", Modifier.padding(top = 18.dp).rise(.78f, .9f),
+                color = Color.White, fontSize = 13.sp, letterSpacing = 4.sp)
+            Text("A few quick choices make this space yours.", Modifier.padding(top = 20.dp).rise(.82f, .95f),
+                color = Color.White.copy(.65f), fontSize = 15.sp, textAlign = TextAlign.Center)
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp)
-            .graphicsLayer { alpha = phase(.84f, 1f); translationY = (1f - alpha) * 24.dp.toPx() }
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(Brush.horizontalGradient(listOf(Blue, Orange)))
-            .clickable(enabled = ready, onClick = onStart), Alignment.Center) {
-            Text("Get Started", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        }
+        Cta("Get Started", Blue, Orange, Modifier.align(Alignment.BottomCenter)
+            .graphicsLayer { alpha = phase(.86f, 1f); translationY = (1f - alpha) * 24.dp.toPx() }, enabled = ready, onClick = onStart)
     }
 }

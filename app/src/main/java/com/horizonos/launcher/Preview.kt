@@ -1,14 +1,12 @@
 package com.horizonos.launcher
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
@@ -26,36 +24,74 @@ fun iconShape(style: IconStyle, index: Int): Shape = when (style) {
     IconStyle.SQUIRCLE -> Squircle
     IconStyle.ROUNDED -> RoundedCornerShape(24)
     IconStyle.CIRCLE -> CircleShape
-    IconStyle.ORIGINAL -> listOf(CircleShape, RoundedCornerShape(12), Squircle, CutCornerShape(24))[index % 4]
+    IconStyle.ORIGINAL -> listOf(CircleShape, Squircle, RoundedCornerShape(24), RoundedCornerShape(50, 50, 12, 50))[index % 4]
 }
 
-/** Miniature Home Screen reflecting the current choices. */
+/** The virtual phone. expand 0 = hardware mockup, 1 = the screen itself (bezel dissolved). */
 @Composable
-fun HomePreview(p: Prefs, modifier: Modifier) {
+fun PhonePreview(p: Prefs, modifier: Modifier, expand: () -> Float = { 0f }, demo: Boolean = false) {
     val c = palette(p)
-    val shape = RoundedCornerShape(18.dp)
-    Box(modifier.aspectRatio(.52f, matchHeightConstraintsFirst = true).clip(shape).background(c.bg)
-        .border(1.dp, c.text.copy(.2f), shape)) {
-        Crossfade(p.home to p.icons, animationSpec = p.motion.spec(), label = "layout") { (home, icons) ->
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width; val h = size.height; val d = w * .15f
-                fun box(x: Float, y: Float, bw: Float, bh: Float, color: Color) =
-                    drawRoundRect(color, Offset(w * x, h * y), Size(w * bw, h * bh), CornerRadius(w * .08f))
-                fun row(y: Float) = repeat(4) { i ->
-                    translate(w * (.08f + .23f * i), h * y) {
-                        drawOutline(iconShape(icons, i).createOutline(Size(d, d), layoutDirection, this),
-                            if (i % 2 == 0) c.a else c.b)
-                    }
-                }
-                box(.08f, .09f, .5f, .045f, c.text)
-                box(.08f, .15f, .32f, .018f, c.text.copy(.45f))
-                if (home == HomeStyle.BALANCED) { box(.08f, .24f, .84f, .2f, c.a.copy(.3f)); row(.52f); row(.66f) }
-                if (home == HomeStyle.WIDGETS) {
-                    box(.08f, .23f, .84f, .24f, c.a.copy(.35f)); box(.08f, .5f, .4f, .2f, c.b.copy(.35f))
-                    box(.52f, .5f, .4f, .2f, c.surface)
-                }
-                row(.85f)
+    val spec = p.motion.spec<Rect>()
+    @Composable fun rect(l: Float, t: Float, w: Float, h: Float) =
+        animateRectAsState(Rect(Offset(l, t), Size(w, h)), spec, label = "widget")
+    val h = p.home
+    val main by when (h) { HomeStyle.MINIMAL -> rect(.08f, .2f, .84f, .13f); HomeStyle.BALANCED -> rect(.08f, .15f, .84f, .2f)
+        HomeStyle.WIDGETS -> rect(.08f, .12f, .84f, .28f) }
+    val second by when (h) { HomeStyle.MINIMAL -> rect(.5f, .4f, 0f, 0f); HomeStyle.BALANCED -> rect(.08f, .38f, .84f, .11f)
+        HomeStyle.WIDGETS -> rect(.08f, .43f, .4f, .2f) }
+    val third by when (h) { HomeStyle.WIDGETS -> rect(.52f, .43f, .4f, .2f); else -> rect(.92f, .43f, 0f, 0f) }
+    val rows by animateFloatAsState(if (h == HomeStyle.BALANCED) 1f else 0f, p.motion.spec(), label = "rows")
+
+    var open by remember { mutableStateOf(false) }
+    LaunchedEffect(demo, p.motion) { open = false; while (demo) { kotlinx.coroutines.delay(900); open = !open } }
+    val grow by animateFloatAsState(if (open) 1f else 0f, p.motion.spec(), label = "demo")
+
+    Canvas(modifier) {
+        val e = expand().coerceIn(0f, 1f)
+        val w = size.width; val ht = size.height
+        val r = CornerRadius(min(42.dp.toPx(), w * .17f) * (1 - e))
+        for (i in 3 downTo 1) drawRoundRect(Color.Black.copy(.12f * (1 - e)), Offset(-i * 4f, 8.dp.toPx() - i * 4f),
+            Size(w + i * 8f, ht + i * 8f), r)
+        val screen = Path().apply { addRoundRect(RoundRect(0f, 0f, w, ht, r)) }
+        clipPath(screen) {
+            drawRect(c.wall)
+            fun aura(color: Color, x: Float, y: Float) = drawRect(Brush.radialGradient(listOf(color, Color.Transparent), Offset(w * x, ht * y), w))
+            aura(c.a.copy(if (c.dark) .22f else .14f), .15f, .12f)
+            aura(if (c.dark) Color.Black.copy(.5f) else Tokens.WarmPearl, .9f, .95f)
+            fun pill(x: Float, y: Float, len: Float, color: Color) =
+                drawRoundRect(color, Offset(x, y), Size(len, w * .022f), CornerRadius(w * .02f))
+            fun glass(f: Rect, scale: Float = 1f) {
+                if (f.width <= .02f || f.height <= .02f) return
+                val o = Offset(w * f.left, ht * f.top); val s = Size(w * f.width * scale, ht * f.height * scale)
+                val cr = CornerRadius(min(24.dp.toPx(), w * .09f))
+                drawRoundRect(c.glass, o, s, cr)
+                drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(.18f), Color.White.copy(.02f)), o, o + Offset(s.width, s.height)),
+                    o, s, cr, style = Stroke(1.dp.toPx()))
+                val pad = s.width * .1f
+                pill(o.x + pad, o.y + s.height * .25f, s.width * .18f, c.text.copy(.35f))
+                pill(o.x + pad, o.y + s.height * .48f, s.width * .45f, c.text.copy(.8f))
+                pill(o.x + pad, o.y + s.height * .72f, s.width * .28f, c.a)
+                drawCircle(Brush.radialGradient(listOf(c.b, c.b.copy(0f)), o + Offset(s.width * .8f, s.height * .4f), w * .08f),
+                    w * .08f, o + Offset(s.width * .8f, s.height * .4f))
             }
+            pill(w * .09f, ht * .075f, w * .3f, c.text)
+            glass(main); glass(second); glass(third)
+            fun icons(y: Float, alpha: Float) {
+                if (alpha <= .02f) return
+                val d = w * .15f
+                repeat(4) { i -> translate(w * (.08f + .23f * i), ht * y) {
+                    val outline = iconShape(p.icons, i).createOutline(Size(d, d), layoutDirection, this)
+                    drawOutline(outline, Brush.linearGradient(listOf(if (i % 2 == 0) c.a else c.b, c.a), Offset.Zero, Offset(d, d)), alpha.coerceIn(0f, 1f))
+                    drawOutline(outline, Color.White.copy(.18f * alpha.coerceIn(0f, 1f)), style = Stroke(1.dp.toPx()))
+                } }
+            }
+            icons(.55f, rows); icons(.66f, rows); icons(.85f, 1f)
+            if (demo) glass(Rect(Offset(.08f, .52f), Size(.34f + .5f * grow, .1f + .17f * grow)))
+            drawCircle(Color.Black, min(3.dp.toPx(), w * .03f), Offset(w / 2, ht * .028f), alpha = 1 - e)
+            drawRoundRect(c.text.copy(.55f * (1 - e)), Offset(w / 2 - w * .1f, ht * .968f), Size(w * .2f, min(3.dp.toPx(), w * .02f)), CornerRadius(8f))
         }
+        val out = e * 14.dp.toPx()
+        drawRoundRect(Brush.linearGradient(listOf(Tokens.Titanium, Tokens.Graphite, Tokens.Anthracite), Offset.Zero, Offset(w, ht)),
+            Offset(-out, -out), Size(w + out * 2, ht + out * 2), r, style = Stroke(min(2.5.dp.toPx(), w * .04f)), alpha = 1 - e)
     }
 }

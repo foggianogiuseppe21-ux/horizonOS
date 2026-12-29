@@ -6,7 +6,7 @@ enum class Appearance(override val label: String) : Option { LIGHT("Light"), DAR
 enum class Accent(override val label: String) : Option { SIGNATURE("Signature"), DYNAMIC("Dynamic"), MONOCHROME("Mono") }
 enum class HomeStyle(override val label: String) : Option { MINIMAL("Minimal"), BALANCED("Balanced"), WIDGETS("Widgets") }
 enum class IconStyle(override val label: String) : Option { SQUIRCLE("Squircle"), ROUNDED("Rounded"), CIRCLE("Circle"), ORIGINAL("Original") }
-enum class MotionStyle(override val label: String) : Option { EXPRESSIVE("Expressive"), BALANCED("Balanced"), MINIMAL("Minimal") }
+enum class MotionStyle(override val label: String) : Option { MINIMAL("Crisp"), BALANCED("Balanced"), EXPRESSIVE("Fluid") }
 
 data class Prefs(
     val appearance: Appearance = Appearance.AUTOMATIC,
