@@ -78,7 +78,9 @@ fun PhonePreview(p: Prefs, modifier: Modifier, expand: () -> Float = { 0f }, dem
                 drawRoundRect(color, Offset(x, y), Size(len, w * .022f), CornerRadius(w * .02f))
             fun glass(f: Rect, scale: Float = 1f) {
                 if (f.width <= .02f || f.height <= .02f) return
-                val o = Offset(w * f.left, ht * f.top); val s = Size(w * f.width * scale, ht * f.height * scale)
+                val base = Size(w * f.width, ht * f.height)
+                val s = Size(base.width * scale, base.height * scale)
+                val o = Offset(w * f.left - (s.width - base.width) / 2f, ht * f.top - (s.height - base.height) / 2f)
                 val cr = CornerRadius(min(24.dp.toPx(), w * .09f))
                 drawRoundRect(c.glass, o, s, cr)
                 drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(.18f), Color.White.copy(.02f)), o, o + Offset(s.width, s.height)),
@@ -91,7 +93,7 @@ fun PhonePreview(p: Prefs, modifier: Modifier, expand: () -> Float = { 0f }, dem
                     w * .08f, o + Offset(s.width * .8f, s.height * .4f))
             }
             pill(w * .09f, ht * .075f, w * .3f, c.text)
-            glass(main); glass(second); glass(third)
+            glass(main, if (demo) 1f + grow * .035f else 1f); glass(second); glass(third)
             fun icons(y: Float, alpha: Float) {
                 if (alpha <= .02f) return
                 val d = w * .15f
@@ -102,22 +104,6 @@ fun PhonePreview(p: Prefs, modifier: Modifier, expand: () -> Float = { 0f }, dem
                 } }
             }
             icons(.55f, rows); icons(.66f, rows); icons(.85f, 1f)
-            if (demo) {
-                // One widget expands in the empty lower half; geometry is scaled to display pixels.
-                val left = w * (.08f + .035f * grow)
-                val top = ht * (.69f - .025f * grow)
-                val ww = w * (.34f + .5f * grow)
-                val hh = ht * (.075f + .045f * grow)
-                val rr = CornerRadius(min(20.dp.toPx(), w * .075f))
-                drawRoundRect(c.glass.copy(alpha = if (c.dark) .96f else .88f), Offset(left, top), Size(ww, hh), rr)
-                drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(.24f), Color.White.copy(.025f)), Offset(left, top), Offset(left + ww, top + hh)),
-                    Offset(left, top), Size(ww, hh), rr, style = Stroke(1.dp.toPx()))
-                val lineY = top + hh * .38f
-                drawRoundRect(c.text.copy(.42f), Offset(left + ww * .09f, lineY), Size(ww * .28f, 3.dp.toPx()), CornerRadius(8f))
-                drawRoundRect(c.a, Offset(left + ww * .09f, lineY + hh * .25f), Size(ww * (.2f + .18f * grow), 3.dp.toPx()), CornerRadius(8f))
-                val light = Offset(left + ww * .84f, top + hh * .38f)
-                drawCircle(Brush.radialGradient(listOf(c.b.copy(.8f), c.b.copy(0f)), light, w * .07f), w * .07f, light)
-            }
             drawCircle(Color.Black, min(3.dp.toPx(), w * .03f), Offset(w / 2, ht * .028f), alpha = 1 - e)
             drawRoundRect(c.text.copy(.55f * (1 - e)), Offset(w / 2 - w * .1f, ht * .968f), Size(w * .2f, min(3.dp.toPx(), w * .02f)), CornerRadius(8f))
         }
