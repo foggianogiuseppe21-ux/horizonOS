@@ -29,6 +29,9 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Restore stable development signing key
+        run: |
+          base64 --decode .github/horizon-debug.keystore.b64 > .github/horizon-debug.keystore
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon
       - name: Upload debug APK
