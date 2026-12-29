@@ -126,6 +126,42 @@ fun Setup(p: Prefs, step: Int, onPrefs: (Prefs) -> Unit, onStep: (Int) -> Unit, 
 }
 
 @Composable
+private fun MotionGlyph(style: MotionStyle, c: Palette) {
+    val movement = remember { Animatable(0f) }
+    LaunchedEffect(style) {
+        movement.snapTo(0f)
+        while (true) {
+            movement.animateTo(1f, when (style) {
+                MotionStyle.MINIMAL -> tween(190, easing = LinearOutSlowInEasing)
+                MotionStyle.BALANCED -> spring(dampingRatio = .88f, stiffness = 340f)
+                MotionStyle.EXPRESSIVE -> spring(dampingRatio = .58f, stiffness = 190f)
+            })
+            kotlinx.coroutines.delay(280)
+            movement.animateTo(0f, when (style) {
+                MotionStyle.MINIMAL -> tween(170, easing = FastOutLinearInEasing)
+                MotionStyle.BALANCED -> spring(dampingRatio = .92f, stiffness = 380f)
+                MotionStyle.EXPRESSIVE -> spring(dampingRatio = .72f, stiffness = 240f)
+            })
+            kotlinx.coroutines.delay(220)
+        }
+    }
+    val t = movement.value
+    Canvas(Modifier.size(46.dp, 42.dp)) {
+        val cardW = size.width * (.34f + .56f * t)
+        val cardH = size.height * (.34f + .32f * t)
+        val left = (size.width - cardW) * .5f
+        val top = (size.height - cardH) * .5f
+        val radius = CornerRadius(7.dp.toPx())
+        drawRoundRect(Color.White.copy(.08f), Offset(left, top), Size(cardW, cardH), radius)
+        drawRoundRect(Brush.linearGradient(listOf(c.a.copy(.9f), c.b.copy(.72f)), Offset(left, top), Offset(left + cardW, top + cardH)),
+            Offset(left, top), Size(cardW, cardH), radius, style = Stroke(1.2.dp.toPx()))
+        drawRoundRect(Color.White.copy(.68f), Offset(left + cardW * .14f, top + cardH * .32f),
+            Size(cardW * (.25f + .28f * t), 2.dp.toPx()), CornerRadius(4.dp.toPx()))
+        drawCircle(c.b.copy(.9f), 3.dp.toPx(), Offset(left + cardW * (.78f - .12f * t), top + cardH * .68f))
+    }
+}
+
+@Composable
 private fun OptionCard(choice: Choice, p: Prefs, step: Int, c: Palette, modifier: Modifier, onClick: () -> Unit) {
     val selected = choice.result == p
     val v by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = .78f, stiffness = 420f), label = "selected")
@@ -150,7 +186,7 @@ private fun OptionCard(choice: Choice, p: Prefs, step: Int, c: Palette, modifier
                 3 -> if (choice.option == IconStyle.ORIGINAL) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (row in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { shapeDot(row * 2, 20.dp); shapeDot(row * 2 + 1, 20.dp) }
                 } else shapeDot(0, 40.dp)
-                else -> Box(Modifier.size(18.dp).offset(y = (14 - 28 * v).dp).clip(CircleShape).background(c.b))
+                else -> MotionGlyph(choice.option as MotionStyle, c)
             }
         }
         Text(choice.option.label, color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
