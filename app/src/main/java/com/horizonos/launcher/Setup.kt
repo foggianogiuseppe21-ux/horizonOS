@@ -61,8 +61,10 @@ fun Setup(p: Prefs, step: Int, onPrefs: (Prefs) -> Unit, onStep: (Int) -> Unit, 
         infiniteRepeatable(tween(2500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
     fun AnimatedContentTransitionScope<Int>.slide(into: Int, out: Int): ContentTransform {
         val dir = if (targetState > initialState) 1 else -1
-        return (fadeIn(tween(into)) + slideInHorizontally(tween(into)) { dir * it / 20 })
-            .togetherWith(fadeOut(tween(out)) + slideOutHorizontally(tween(out)) { -dir * it / 20 })
+        val motion = spring<IntOffset>(dampingRatio = .88f, stiffness = 300f)
+        val alphaMotion = spring<Float>(dampingRatio = 1f, stiffness = 260f)
+        return (fadeIn(alphaMotion) + slideInHorizontally(motion) { dir * it / 28 })
+            .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(motion) { -dir * it / 36 })
     }
     Box(Modifier.fillMaxSize().background(Tokens.Black).drawBehind {
         fun glow(color: Color, x: Float, y: Float) {
@@ -88,7 +90,7 @@ fun Setup(p: Prefs, step: Int, onPrefs: (Prefs) -> Unit, onStep: (Int) -> Unit, 
                     Text(titles[s].second, color = Color.White.copy(.65f), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp).onGloballyPositioned { slot = it.boundsInParent() })
+            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp).onGloballyPositioned { slot = it.boundsInRoot() })
             AnimatedContent(step, Modifier.padding(vertical = 14.dp), { slide(250, 150) }, label = "options") { s ->
                 if (s < 5) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     choices(s, p).forEach { OptionCard(it, p, s, c, Modifier.weight(1f)) {
@@ -126,8 +128,8 @@ fun Setup(p: Prefs, step: Int, onPrefs: (Prefs) -> Unit, onStep: (Int) -> Unit, 
 @Composable
 private fun OptionCard(choice: Choice, p: Prefs, step: Int, c: Palette, modifier: Modifier, onClick: () -> Unit) {
     val selected = choice.result == p
-    val v by animateFloatAsState(if (selected) 1f else 0f, tween(220), label = "selected")
-    val scale by animateFloatAsState(if (selected) 1.03f else 1f, p.motion.spec(), label = "scale")
+    val v by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = .78f, stiffness = 420f), label = "selected")
+    val scale by animateFloatAsState(if (selected) 1.035f else 1f, spring(dampingRatio = .72f, stiffness = 360f), label = "scale")
     val shape = RoundedCornerShape(20.dp)
     Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape).background(Color.White.copy(.06f))
         .background(c.a.copy(.18f * v)).border((1 + v).dp, lerp(Color.White.copy(.12f), c.a, v), shape)
