@@ -27,7 +27,7 @@ private val titles = listOf(
     "Choose your accent colors" to "Light, buttons and widgets follow your choice.",
     "How do you want your Home Screen?" to "Pick how much you want to see at a glance.",
     "Choose your icon style" to "Original keeps each app's own shape.",
-    "How should HORIZON OS feel?" to "Watch the widget move.",
+    "How should HORIZON OS feel?" to "Preview how your widgets respond.",
     "Your HORIZON is ready." to "Your experience. Your rules. Your horizon.")
 
 private data class Choice(val option: Option, val result: Prefs)
