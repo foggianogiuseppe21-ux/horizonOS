@@ -42,9 +42,25 @@ fun PhonePreview(p: Prefs, modifier: Modifier, expand: () -> Float = { 0f }, dem
     val third by when (h) { HomeStyle.WIDGETS -> rect(.52f, .43f, .4f, .2f); else -> rect(.92f, .43f, 0f, 0f) }
     val rows by animateFloatAsState(if (h == HomeStyle.BALANCED) 1f else 0f, p.motion.spec(), label = "rows")
 
-    var open by remember { mutableStateOf(false) }
-    LaunchedEffect(demo, p.motion) { open = false; while (demo) { kotlinx.coroutines.delay(900); open = !open } }
-    val grow by animateFloatAsState(if (open) 1f else 0f, p.motion.spec(), label = "demo")
+    val demoMotion = remember { Animatable(0f) }
+    LaunchedEffect(demo, p.motion) {
+        demoMotion.snapTo(0f)
+        if (demo) while (true) {
+            demoMotion.animateTo(1f, when (p.motion) {
+                MotionStyle.MINIMAL -> tween(180, easing = LinearOutSlowInEasing)
+                MotionStyle.BALANCED -> spring(dampingRatio = .86f, stiffness = 330f)
+                MotionStyle.EXPRESSIVE -> spring(dampingRatio = .62f, stiffness = 220f)
+            })
+            kotlinx.coroutines.delay(420)
+            demoMotion.animateTo(0f, when (p.motion) {
+                MotionStyle.MINIMAL -> tween(160, easing = FastOutLinearInEasing)
+                MotionStyle.BALANCED -> spring(dampingRatio = .9f, stiffness = 360f)
+                MotionStyle.EXPRESSIVE -> spring(dampingRatio = .7f, stiffness = 250f)
+            })
+            kotlinx.coroutines.delay(260)
+        }
+    }
+    val grow = demoMotion.value
 
     Canvas(modifier) {
         val e = expand().coerceIn(0f, 1f)
@@ -86,7 +102,22 @@ fun PhonePreview(p: Prefs, modifier: Modifier, expand: () -> Float = { 0f }, dem
                 } }
             }
             icons(.55f, rows); icons(.66f, rows); icons(.85f, 1f)
-            if (demo) glass(Rect(Offset(.08f, .52f), Size(.34f + .5f * grow, .1f + .17f * grow)))
+            if (demo) {
+                // One widget expands in the empty lower half; geometry is scaled to display pixels.
+                val left = w * (.08f + .035f * grow)
+                val top = ht * (.69f - .025f * grow)
+                val ww = w * (.34f + .5f * grow)
+                val hh = ht * (.075f + .045f * grow)
+                val rr = CornerRadius(min(20.dp.toPx(), w * .075f))
+                drawRoundRect(c.glass.copy(alpha = if (c.dark) .96f else .88f), Offset(left, top), Size(ww, hh), rr)
+                drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(.24f), Color.White.copy(.025f)), Offset(left, top), Offset(left + ww, top + hh)),
+                    Offset(left, top), Size(ww, hh), rr, style = Stroke(1.dp.toPx()))
+                val lineY = top + hh * .38f
+                drawRoundRect(c.text.copy(.42f), Offset(left + ww * .09f, lineY), Size(ww * .28f, 3.dp.toPx()), CornerRadius(8f))
+                drawRoundRect(c.a, Offset(left + ww * .09f, lineY + hh * .25f), Size(ww * (.2f + .18f * grow), 3.dp.toPx()), CornerRadius(8f))
+                val light = Offset(left + ww * .84f, top + hh * .38f)
+                drawCircle(Brush.radialGradient(listOf(c.b.copy(.8f), c.b.copy(0f)), light, w * .07f), w * .07f, light)
+            }
             drawCircle(Color.Black, min(3.dp.toPx(), w * .03f), Offset(w / 2, ht * .028f), alpha = 1 - e)
             drawRoundRect(c.text.copy(.55f * (1 - e)), Offset(w / 2 - w * .1f, ht * .968f), Size(w * .2f, min(3.dp.toPx(), w * .02f)), CornerRadius(8f))
         }
