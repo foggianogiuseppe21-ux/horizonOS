@@ -13,6 +13,19 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    signingConfigs {
+        create("stableDebug") {
+            storeFile = rootProject.file(".github/horizon-debug.keystore")
+            storePassword = "android"
+            keyAlias = "horizondebug"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
