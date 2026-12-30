@@ -23,7 +23,7 @@ jobs:
           import re
           p = Path("app/src/main/java/com/horizonos/launcher/Intro.kt")
           s = p.read_text()
-          pattern = r'Image\\(painterResource\\(R\\.drawable\\.wordmark\\).*?\\}\\)'
+          pattern = r'Image\(painterResource\(R\.drawable\.wordmark\).*?\}\)'
           replacement = '''Text("HORIZON OS", Modifier.width(260.dp)
                 .graphicsLayer { alpha = phase(.62f, .72f); scaleX = 1.08f - .08f * phase(.62f, .82f) }
                 .drawWithContent {
