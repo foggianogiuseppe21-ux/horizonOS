@@ -55,7 +55,7 @@ fun Welcome(alreadyPlayed: Boolean, onPlayed: () -> Unit, onStart: () -> Unit) {
     val ease = remember { CubicBezierEasing(.3f, 0f, .1f, 1f) }
     fun phase(a: Float, b: Float) = ease.transform(((t.value - a) / (b - a)).coerceIn(0f, 1f))
     val ready by remember { derivedStateOf { t.value > .9f } }
-    LaunchedEffect(Unit) { t.animateTo(1f, tween(((1f - t.value) * 2400).toInt(), easing = LinearEasing)) }
+    LaunchedEffect(Unit) { t.animateTo(1f, tween(((1f - t.value) * 3100).toInt(), easing = LinearEasing)) }
     LaunchedEffect(ready) { if (ready) onPlayed() }
 
     Box(Modifier.fillMaxSize().background(Color.Black)
@@ -63,19 +63,19 @@ fun Welcome(alreadyPlayed: Boolean, onPlayed: () -> Unit, onStart: () -> Unit) {
         .drawBehind {
             val center = Offset(size.width / 2, size.height * (.42f - .1f * phase(.55f, .85f)))
             val glow = phase(.2f, .7f)
-            drawCircle(Brush.radialGradient(listOf(Blue.copy(.22f * glow), Color.Transparent), center + Offset(120f, -140f), size.width * .8f), size.width * .8f, center + Offset(120f, -140f))
-            drawCircle(Brush.radialGradient(listOf(Orange.copy(.14f * glow), Color.Transparent), center + Offset(-140f, 180f), size.width * .7f), size.width * .7f, center + Offset(-140f, 180f))
+            drawCircle(Brush.radialGradient(listOf(Blue.copy(.25f * glow), Color.Transparent), center + Offset(120f, -140f), size.width * .8f), size.width * .8f, center + Offset(120f, -140f))
+            drawCircle(Brush.radialGradient(listOf(Orange.copy(.11f * glow), Color.Transparent), center + Offset(-140f, 180f), size.width * .7f), size.width * .7f, center + Offset(-140f, 180f))
         }
         .safeDrawingPadding().padding(28.dp)) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             HLogo(Modifier.width(112.dp).graphicsLayer {
-                val lift = phase(.55f, .82f)
+                val lift = phase(.58f, .84f)
                 translationY = (1f - lift) * 90.dp.toPx()
                 scaleX = 1.3f - .3f * lift; scaleY = scaleX
-            }, { phase(.1f, .31f) }, { phase(.31f, .5f) }, { phase(.1f, .31f) }, { phase(.5f, .73f) })
+            }, { phase(.16f, .36f) }, { phase(.36f, .56f) }, { phase(.16f, .36f) }, { phase(.56f, .76f) })
             Spacer(Modifier.height(36.dp))
             Text("HORIZON OS", Modifier.padding(top = 2.dp)
-                .graphicsLayer { alpha = phase(.68f, .82f); translationX = (1f - phase(.68f, .82f)) * -24.dp.toPx() },
+                .graphicsLayer { alpha = phase(.70f, .85f); translationX = (1f - phase(.68f, .82f)) * -24.dp.toPx() },
                 color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 5.sp)
             fun Modifier.rise(a: Float, b: Float) = graphicsLayer { alpha = phase(a, b); translationY = (1f - alpha) * 16.dp.toPx() }
             Text("BREAK EVERY HORIZON.", Modifier.padding(top = 18.dp).rise(.78f, .9f),
@@ -84,6 +84,6 @@ fun Welcome(alreadyPlayed: Boolean, onPlayed: () -> Unit, onStart: () -> Unit) {
                 color = Color.White.copy(.65f), fontSize = 15.sp, textAlign = TextAlign.Center)
         }
         Cta("Get Started", Blue, Orange, Modifier.align(Alignment.BottomCenter)
-            .graphicsLayer { alpha = phase(.86f, 1f); translationY = (1f - alpha) * 24.dp.toPx() }, enabled = ready, onClick = onStart)
+            .graphicsLayer { alpha = phase(.90f, 1f); translationY = (1f - alpha) * 24.dp.toPx() }, enabled = ready, onClick = onStart)
     }
 }

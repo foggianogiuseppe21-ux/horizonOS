@@ -29,8 +29,15 @@ fun Cta(text: String, a: Color, b: Color, modifier: Modifier = Modifier, strong:
                     Size(size.width + s * 2, size.height + s * 2), CornerRadius(22.dp.toPx() + s))
             }
         }
-        .clip(RoundedCornerShape(22.dp)).background(Brush.horizontalGradient(listOf(a, lerp(a, b, .25f), b)))
-        .background(Color.Black.copy(.12f * press))
+        .clip(RoundedCornerShape(22.dp))
+        .background(Brush.horizontalGradient(listOf(a.copy(.96f), lerp(a, b, .42f), b.copy(.96f))))
+        .background(Brush.verticalGradient(listOf(Color.White.copy(.16f), Color.Transparent, Color.Black.copy(.14f))))
+        .drawBehind {
+            drawRoundRect(Color.White.copy(.34f - .12f * press), cornerRadius = CornerRadius(22.dp.toPx()),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            drawRoundRect(Color.Black.copy(.10f * press), cornerRadius = CornerRadius(22.dp.toPx()))
+        }
+        .background(Color.Black.copy(.10f * press))
         .clickable(source, null, enabled = enabled) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onClick() },
         Alignment.Center) {
         Text(text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = if (a.luminance() > .4f) Color.Black else Color.White)

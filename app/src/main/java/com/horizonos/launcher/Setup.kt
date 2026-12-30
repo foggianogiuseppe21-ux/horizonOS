@@ -69,8 +69,8 @@ fun Setup(p: Prefs, step: Int, onPrefs: (Prefs) -> Unit, onStep: (Int) -> Unit, 
     }
     Box(Modifier.fillMaxSize().background(Tokens.Black).drawBehind {
         fun glow(color: Color, x: Float, y: Float) {
-            val at = Offset(size.width * x, size.height * y); val r = size.width * .85f * breath.value
-            drawCircle(Brush.radialGradient(listOf(color.copy(.2f * breath.value * (1 - expand.value)), Color.Transparent), at, r), r, at)
+            val at = Offset(size.width * x, size.height * y); val r = size.width * .78f * breath.value
+            drawCircle(Brush.radialGradient(listOf(color.copy(.16f * breath.value * (1 - expand.value)), Color.Transparent), at, r), r, at)
         }
         glow(c.a, .1f, .28f); glow(c.b, .92f, .62f)
     }) {
@@ -165,31 +165,65 @@ private fun MotionGlyph(style: MotionStyle, c: Palette) {
 @Composable
 private fun OptionCard(choice: Choice, p: Prefs, step: Int, c: Palette, modifier: Modifier, onClick: () -> Unit) {
     val selected = choice.result == p
-    val v by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = .78f, stiffness = 420f), label = "selected")
-    val scale by animateFloatAsState(if (selected) 1.035f else 1f, spring(dampingRatio = .72f, stiffness = 360f), label = "scale")
-    val shape = RoundedCornerShape(20.dp)
-    Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape).background(Color.White.copy(.06f))
-        .background(c.a.copy(.18f * v)).border((1 + v).dp, lerp(Color.White.copy(.12f), c.a, v), shape)
-        .selectable(selected, onClick = onClick).padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
+    val v by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = .82f, stiffness = 390f), label = "selected")
+    val scale by animateFloatAsState(if (selected) 1.025f else 1f, spring(dampingRatio = .86f, stiffness = 420f), label = "scale")
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier.shadow((5f + 9f * v).dp, shape, clip = false)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(shape)
+            // Layered translucent material: tinted body, soft top reflection and a fine luminous rim.
+            .background(Brush.linearGradient(listOf(
+                Color.White.copy(.145f + .035f * v),
+                Color.White.copy(.055f + .025f * v),
+                c.a.copy(.075f + .055f * v)
+            )))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(.075f), Color.Transparent, Color.Black.copy(.10f))))
+            .drawBehind {
+                val r = CornerRadius(22.dp.toPx())
+                drawRoundRect(
+                    Brush.linearGradient(listOf(
+                        Color.White.copy(.42f + .18f * v),
+                        Color.White.copy(.10f),
+                        c.a.copy(.42f * v)
+                    )),
+                    cornerRadius = r,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawRoundRect(
+                    Brush.linearGradient(listOf(Color.White.copy(.15f * v), Color.Transparent, c.b.copy(.12f * v))),
+                    cornerRadius = r,
+                    style = Stroke(width = .65.dp.toPx())
+                )
+            }
+            .selectable(selected, onClick = onClick)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Box(Modifier.height(64.dp).fillMaxWidth(), Alignment.Center) {
             val mini = Modifier.size(31.dp, 62.dp)
-            @Composable fun shapeDot(i: Int, size: Dp) = Box(Modifier.size(size).clip(iconShape(choice.result.icons, i)).background(c.a))
+            @Composable fun shapeDot(i: Int, size: Dp) = Box(Modifier.size(size).clip(iconShape(choice.result.icons, i))
+                .background(Brush.linearGradient(listOf(c.a, c.b))))
             when (step) {
                 0 -> if (choice.option == Appearance.AUTOMATIC) Box {
                     PhonePreview(p.copy(appearance = Appearance.DARK), mini)
                     PhonePreview(p.copy(appearance = Appearance.LIGHT), mini.drawWithContent {
                         drawContext.canvas.save(); drawContext.canvas.clipRect(size.width / 2, -10f, size.width + 10f, size.height + 10f)
-                        drawContent(); drawContext.canvas.restore() })
+                        drawContent(); drawContext.canvas.restore()
+                    })
                 } else PhonePreview(choice.result, mini)
-                1 -> palette(choice.result).let { Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(it.a, it.b)))) }
+                1 -> palette(choice.result).let { Box(Modifier.size(40.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(it.a, it.b)))) }
                 2 -> PhonePreview(choice.result, mini)
                 3 -> if (choice.option == IconStyle.ORIGINAL) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (row in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { shapeDot(row * 2, 20.dp); shapeDot(row * 2 + 1, 20.dp) }
+                    for (row in 0..1) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        shapeDot(row * 2, 20.dp); shapeDot(row * 2 + 1, 20.dp)
+                    }
                 } else shapeDot(0, 40.dp)
                 else -> MotionGlyph(choice.option as MotionStyle, c)
             }
         }
-        Text(choice.option.label, color = Color.White, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+        Text(choice.option.label, color = Color.White, fontSize = 12.sp, maxLines = 1,
+            modifier = Modifier.padding(top = 8.dp))
     }
 }
