@@ -169,31 +169,55 @@ private fun OptionCard(choice: Choice, p: Prefs, step: Int, c: Palette, modifier
     val scale by animateFloatAsState(if (selected) 1.025f else 1f, spring(dampingRatio = .86f, stiffness = 420f), label = "scale")
     val shape = RoundedCornerShape(22.dp)
     Column(
-        modifier.shadow((5f + 9f * v).dp, shape, clip = false)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+        modifier
+            .shadow((9f + 15f * v).dp, shape, clip = false, ambientColor = c.a.copy(.24f), spotColor = c.a.copy(.30f))
+            .graphicsLayer { scaleX = scale; scaleY = scale; compositingStrategy = CompositingStrategy.Offscreen }
             .clip(shape)
-            // Layered translucent material: tinted body, soft top reflection and a fine luminous rim.
+            // Layered optical material: cool tinted glass, a broad soft reflection and a darker lower edge.
             .background(Brush.linearGradient(listOf(
-                Color.White.copy(.145f + .035f * v),
-                Color.White.copy(.055f + .025f * v),
-                c.a.copy(.075f + .055f * v)
+                Color(0xFFB9D9FF).copy(.23f + .07f * v),
+                Color(0xFF526F9B).copy(.13f + .04f * v),
+                Color(0xFF10284B).copy(.24f + .08f * v)
             )))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(.075f), Color.Transparent, Color.Black.copy(.10f))))
+            .background(Brush.verticalGradient(listOf(
+                Color.White.copy(.19f + .07f * v),
+                Color.White.copy(.035f),
+                Color(0xFF061326).copy(.24f)
+            )))
             .drawBehind {
                 val r = CornerRadius(22.dp.toPx())
+                // Outer luminous rim with a directional blue-to-warm reflection.
                 drawRoundRect(
                     Brush.linearGradient(listOf(
-                        Color.White.copy(.42f + .18f * v),
-                        Color.White.copy(.10f),
-                        c.a.copy(.42f * v)
-                    )),
+                        Color.White.copy(.76f),
+                        c.a.copy(.46f + .18f * v),
+                        Color.White.copy(.16f),
+                        c.b.copy(.42f * v)
+                    ), Offset.Zero, Offset(size.width, size.height)),
                     cornerRadius = r,
-                    style = Stroke(width = 1.dp.toPx())
+                    style = Stroke(width = 1.15.dp.toPx())
                 )
+                // Inner hairline creates the impression of glass thickness.
                 drawRoundRect(
-                    Brush.linearGradient(listOf(Color.White.copy(.15f * v), Color.Transparent, c.b.copy(.12f * v))),
-                    cornerRadius = r,
+                    Brush.verticalGradient(listOf(Color.White.copy(.30f), Color.Transparent, Color.Black.copy(.18f))),
+                    topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                    size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
+                    cornerRadius = CornerRadius(21.dp.toPx()),
                     style = Stroke(width = .65.dp.toPx())
+                )
+                // Broad top reflection; it fades before reaching the content.
+                drawRoundRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(.17f + .10f * v), c.a.copy(.10f * v), Color.Transparent)),
+                    topLeft = Offset(size.width * .08f, 1.dp.toPx()),
+                    size = Size(size.width * .84f, 5.dp.toPx()),
+                    cornerRadius = CornerRadius(8.dp.toPx())
+                )
+                // A subtle lower refraction tint anchors the card in the dark scene.
+                drawRoundRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, c.a.copy(.10f + .10f * v), c.b.copy(.08f * v), Color.Transparent)),
+                    topLeft = Offset(size.width * .12f, size.height - 2.dp.toPx()),
+                    size = Size(size.width * .76f, 1.dp.toPx()),
+                    cornerRadius = CornerRadius(2.dp.toPx())
                 )
             }
             .selectable(selected, onClick = onClick)
