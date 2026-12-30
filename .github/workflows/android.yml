@@ -20,23 +20,20 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("app/src/main/java/com/horizonos/launcher/Intro.kt")
           s = p.read_text()
-          old = '''            Image(painterResource(R.drawable.wordmark), "HORIZON OS", Modifier.width(260.dp)
-                .graphicsLayer { alpha = phase(.62f, .72f); scaleX = 1.08f - .08f * phase(.62f, .82f) }
-                .drawWithContent {
-                    val half = size.width / 2 * phase(.62f, .8f)
-                    clipRect(left = size.width / 2 - half, right = size.width / 2 + half) { this@drawWithContent.drawContent() }
-                })'''
-          new = '''            Text("HORIZON OS", Modifier.width(260.dp)
+          pattern = r'Image\\(painterResource\\(R\\.drawable\\.wordmark\\).*?\\}\\)'
+          replacement = '''Text("HORIZON OS", Modifier.width(260.dp)
                 .graphicsLayer { alpha = phase(.62f, .72f); scaleX = 1.08f - .08f * phase(.62f, .82f) }
                 .drawWithContent {
                     val half = size.width / 2 * phase(.62f, .8f)
                     clipRect(left = size.width / 2 - half, right = size.width / 2 + half) { this@drawWithContent.drawContent() }
                 }, color = Color.White, fontSize = 30.sp, textAlign = TextAlign.Center)'''
-          if old not in s:
-              raise SystemExit("Expected wordmark block was not found; refusing to patch.")
-          p.write_text(s.replace(old, new, 1))
+          s, count = re.subn(pattern, lambda _: replacement, s, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Missing wordmark reference; refusing to patch.")
+          p.write_text(s)
           PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
