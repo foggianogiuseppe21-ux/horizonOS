@@ -16,13 +16,15 @@ jobs:
         uses: actions/checkout@v4
       - name: Extract HORIZON OS onboarding v4
         run: unzip -o HorizonOS-onboarding-v4.zip -d .
-      - name: Use text fallback for missing wordmark asset
+      - name: Refine elastic glass and center phone preview
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
-          p = Path("app/src/main/java/com/horizonos/launcher/Intro.kt")
-          s = p.read_text()
+
+          root = Path("app/src/main/java/com/horizonos/launcher")
+          intro = root / "Intro.kt"
+          s = intro.read_text()
           pattern = r'Image\(painterResource\(R\.drawable\.wordmark\).*?\}\)'
           replacement = '''Text("HORIZON OS", Modifier.width(260.dp)
                 .graphicsLayer { alpha = phase(.62f, .72f); scaleX = 1.08f - .08f * phase(.62f, .82f) }
@@ -31,9 +33,89 @@ jobs:
                     clipRect(left = size.width / 2 - half, right = size.width / 2 + half) { this@drawWithContent.drawContent() }
                 }, color = Color.White, fontSize = 30.sp, textAlign = TextAlign.Center)'''
           s, count = re.subn(pattern, lambda _: replacement, s, count=1, flags=re.S)
-          if count != 1:
-              raise SystemExit("Missing wordmark reference; refusing to patch.")
-          p.write_text(s)
+          if count != 1 and "R.drawable.wordmark" in s:
+              raise SystemExit("Could not patch missing wordmark reference.")
+          intro.write_text(s)
+
+          setup = root / "Setup.kt"
+          s = setup.read_text()
+          if "boundsInParent()" not in s:
+              raise SystemExit("Expected phone preview anchor not found.")
+          setup.write_text(s.replace("boundsInParent()", "boundsInRoot()", 1))
+
+          glass = root / "Glass.kt"
+          s = glass.read_text()
+          start = s.index("/** A flexible glass surface:")
+          s = s[:start] + r'''/** A flexible glass surface. The contour stays inside its own bounds while bending toward the touch. */
+          @Composable
+          fun Modifier.elasticGlass(accent: Color, warm: Color, selected: () -> Float = { 0f }, radius: Dp = 20.dp): Modifier {
+              var down by remember { mutableStateOf(false) }
+              var touch by remember { mutableStateOf(Offset(.5f, .5f)) }
+              var target by remember { mutableStateOf(Offset.Zero) }
+              val pull = animateOffsetAsState(target, if (down) spring(1f, 1400f) else spring(.52f, 320f), label = "pull")
+              val press = animateFloatAsState(if (down) 1f else 0f, if (down) spring(1f, 900f) else spring(.65f, 320f), label = "press")
+              val path = remember { Path() }
+              return pointerInput(Unit) {
+                  awaitEachGesture {
+                      val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                      touch = Offset((first.position.x / size.width).coerceIn(0f, 1f), (first.position.y / size.height).coerceIn(0f, 1f))
+                      down = true
+                      val limit = 14.dp.toPx()
+                      fun rubber(v: Float) = limit * v / (abs(v) + limit * 2f)
+                      do {
+                          val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == first.id } ?: break
+                          val delta = change.position - first.position
+                          target = Offset(rubber(delta.x), rubber(delta.y))
+                      } while (change.pressed)
+                      down = false
+                      target = Offset.Zero
+                  }
+              }.drawBehind {
+                  if (size.minDimension <= 0f) return@drawBehind
+                  val inset = 2.5.dp.toPx()
+                  val left = inset
+                  val top = inset
+                  val right = size.width - inset
+                  val bottom = size.height - inset
+                  val w = right - left
+                  val h = bottom - top
+                  val p = pull.value
+                  val k = press.value
+                  val c = min(radius.toPx(), min(w, h) / 2)
+                  val dent = 3.dp.toPx() * k
+                  val tx = touch.x
+                  val ty = touch.y
+                  val horizontal = abs(p.x) * .5f
+                  val vertical = abs(p.y) * .5f
+                  val topDent = dent * (1f - ty) + if (p.y < 0f) vertical else 0f
+                  val bottomDent = dent * ty + if (p.y > 0f) vertical else 0f
+                  val leftDent = dent * (1f - tx) + if (p.x < 0f) horizontal else 0f
+                  val rightDent = dent * tx + if (p.x > 0f) horizontal else 0f
+                  val x = left + w * tx
+                  val y = top + h * ty
+                  path.reset()
+                  path.moveTo(left + c, top)
+                  path.cubicTo(x - w * .18f, top + topDent, x + w * .18f, top + topDent, right - c, top)
+                  path.quadraticTo(right, top, right, top + c)
+                  path.cubicTo(right - rightDent, y - h * .18f, right - rightDent, y + h * .18f, right, bottom - c)
+                  path.quadraticTo(right, bottom, right - c, bottom)
+                  path.cubicTo(x + w * .18f, bottom - bottomDent, x - w * .18f, bottom - bottomDent, left + c, bottom)
+                  path.quadraticTo(left, bottom, left, bottom - c)
+                  path.cubicTo(left + leftDent, y + h * .18f, left + leftDent, y - h * .18f, left, top + c)
+                  path.quadraticTo(left, top, left + c, top)
+                  path.close()
+                  val v = selected().coerceIn(0f, 1f)
+                  drawPath(path, Brush.verticalGradient(listOf(Color.White.copy(.11f), Color.White.copy(.025f))))
+                  if (v > 0f) drawPath(path, Brush.linearGradient(listOf(accent.copy(.55f * v), accent.copy(.16f * v), warm.copy(.3f * v))))
+                  val light = Offset(left + w * tx, top + h * ty) + p * 1.5f
+                  drawPath(path, Brush.radialGradient(listOf(Color.White.copy(.1f + .18f * k), Color.Transparent), light, size.maxDimension * .8f))
+                  drawPath(path, Brush.linearGradient(listOf(accent.copy(.18f), Color.Transparent, warm.copy(.15f))), style = Stroke(3.dp.toPx()))
+                  drawPath(path, Brush.linearGradient(listOf(Color.White.copy(.48f), Color.White.copy(.04f), warm.copy(.3f)),
+                      Offset(left, top) + p * .5f, Offset(right, bottom) + p * .5f), style = Stroke(1.1.dp.toPx()))
+              }
+          }
+          '''
+          glass.write_text(s)
           PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
