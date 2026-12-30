@@ -33,7 +33,7 @@ fun Modifier.flex(source: InteractionSource, depth: Float = .045f): Modifier {
     return graphicsLayer { scaleX = s; scaleY = s }
 }
 
-/** A flexible glass surface: a pronounced, smooth dent follows the finger and springs back on release. */
+/** A flexible glass surface with restrained, shape-preserving pull deformation. */
 @Composable
 fun Modifier.elasticGlass(accent: Color, warm: Color, selected: () -> Float = { 0f }, radius: Dp = 20.dp): Modifier {
     var down by remember { mutableStateOf(false) }
@@ -41,26 +41,29 @@ fun Modifier.elasticGlass(accent: Color, warm: Color, selected: () -> Float = { 
     var target by remember { mutableStateOf(Offset.Zero) }
     val pull = animateOffsetAsState(
         target,
-        if (down) spring(dampingRatio = .82f, stiffness = 520f) else spring(dampingRatio = .48f, stiffness = 260f),
+        if (down) spring(dampingRatio = .78f, stiffness = 430f)
+        else spring(dampingRatio = .62f, stiffness = 300f),
         label = "pull"
     )
     val press = animateFloatAsState(
         if (down) 1f else 0f,
-        if (down) spring(dampingRatio = .82f, stiffness = 560f) else spring(dampingRatio = .52f, stiffness = 260f),
+        if (down) spring(dampingRatio = .8f, stiffness = 480f)
+        else spring(dampingRatio = .58f, stiffness = 300f),
         label = "press"
     )
     val path = remember { Path() }
-    return pointerInput(Unit) {
+    val gesture = pointerInput(Unit) {
         awaitEachGesture {
             val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val width = size.width.coerceAtLeast(1)
             val height = size.height.coerceAtLeast(1)
-            touch = Offset((first.position.x / width).coerceIn(.08f, .92f),
-                (first.position.y / height).coerceIn(.08f, .92f))
+            touch = Offset(
+                (first.position.x / width).coerceIn(.12f, .88f),
+                (first.position.y / height).coerceIn(.12f, .88f)
+            )
             down = true
-            // A wider elastic travel makes the deformation visible without letting the card tear at its corners.
-            val maxPull = 48.dp.toPx()
-            fun rubber(v: Float): Float = maxPull * v / (abs(v) + maxPull * .75f)
+            val travel = 34.dp.toPx()
+            fun rubber(v: Float): Float = (travel * v / (abs(v) + travel * 1.15f)).coerceIn(-travel * .48f, travel * .48f)
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == first.id } ?: break
@@ -70,52 +73,71 @@ fun Modifier.elasticGlass(accent: Color, warm: Color, selected: () -> Float = { 
             down = false
             target = Offset.Zero
         }
-    }.drawBehind {
-        if (size.minDimension <= 0f) return@drawBehind
+    }
+    return gesture.drawWithContent {
         val w = size.width
         val h = size.height
+        if (w <= 0f || h <= 0f) {
+            drawContent()
+            return@drawWithContent
+        }
         val p = pull.value
         val k = press.value
-        val l = min(0f, p.x * .82f)
-        val r = w + max(0f, p.x * .82f)
-        val t = min(0f, p.y * .82f)
-        val b = h + max(0f, p.y * .82f)
-        val c = min(radius.toPx(), min(w, h) * .46f)
-
-        // The finger creates a broad concavity; the opposite edge stretches gently to balance it.
-        val dent = 8.dp.toPx() * k
-        val horizontalPull = abs(p.x)
-        val verticalPull = abs(p.y)
-        val top = dent * (1f - touch.y) + horizontalPull * .42f
-        val bottom = dent * touch.y + horizontalPull * .42f
-        val left = dent * (1f - touch.x) + verticalPull * .42f
-        val right = dent * touch.x + verticalPull * .42f
-        val x = l + (r - l) * touch.x
-        val y = t + (b - t) * touch.y
+        val corner = min(radius.toPx(), min(w, h) * .28f)
+        // Pull is translated into a smooth, visible inward bow on the edge facing the finger.
+        val bowX = (abs(p.x) * .48f + 3.dp.toPx() * k).coerceAtMost(12.dp.toPx())
+        val bowY = (abs(p.y) * .48f + 3.dp.toPx() * k).coerceAtMost(12.dp.toPx())
+        val cx = touch.x * w
+        val cy = touch.y * h
+        val leftBow = if (p.x > 0f) bowX else 0f
+        val rightBow = if (p.x < 0f) bowX else 0f
+        val topBow = if (p.y > 0f) bowY else 0f
+        val bottomBow = if (p.y < 0f) bowY else 0f
+        val reachX = (h * .24f).coerceAtLeast(1f)
+        val reachY = (w * .24f).coerceAtLeast(1f)
 
         path.reset()
-        path.moveTo(l + c, t)
-        path.cubicTo(x - w * .22f, t + top, x + w * .22f, t + top, r - c, t)
-        path.quadraticTo(r, t, r, t + c)
-        path.cubicTo(r - right, y - h * .22f, r - right, y + h * .22f, r, b - c)
-        path.quadraticTo(r, b, r - c, b)
-        path.cubicTo(x + w * .22f, b - bottom, x - w * .22f, b - bottom, l + c, b)
-        path.quadraticTo(l, b, l, b - c)
-        path.cubicTo(l + left, y + h * .22f, l + left, y - h * .22f, l, t + c)
-        path.quadraticTo(l, t, l + c, t)
+        path.moveTo(corner, 0f)
+        path.lineTo(w - corner, 0f)
+        path.quadraticTo(w, 0f, w, corner)
+        path.lineTo(w, h - corner)
+        path.quadraticTo(w, h, w - corner, h)
+        path.lineTo(corner, h)
+        path.quadraticTo(0f, h, 0f, h - corner)
+        path.lineTo(0f, corner)
+        path.quadraticTo(0f, 0f, corner, 0f)
         path.close()
 
+        // Keep the card body coherent while the silhouette flexes without sharp spikes.
+        val rim = Path().apply {
+            moveTo(corner, 0f)
+            cubicTo(cx - reachX, topBow, cx + reachX, topBow, w - corner, 0f)
+            quadraticTo(w, 0f, w, corner)
+            cubicTo(w - rightBow, cy - reachY, w - rightBow, cy + reachY, w, h - corner)
+            quadraticTo(w, h, w - corner, h)
+            cubicTo(cx + reachX, h - bottomBow, cx - reachX, h - bottomBow, corner, h)
+            quadraticTo(0f, h, 0f, h - corner)
+            cubicTo(leftBow, cy + reachY, leftBow, cy - reachY, 0f, corner)
+            quadraticTo(0f, 0f, corner, 0f)
+            close()
+        }
         val v = selected().coerceIn(0f, 1f)
-        drawPath(path, Brush.verticalGradient(listOf(Color.White.copy(.12f), Color.White.copy(.035f))))
-        if (v > 0f) drawPath(path, Brush.linearGradient(listOf(accent.copy(.55f * v), accent.copy(.16f * v), warm.copy(.3f * v))))
-        val light = Offset(w * touch.x, h * touch.y) + p * 1.8f
-        drawPath(path, Brush.radialGradient(listOf(Color.White.copy(.12f + .2f * k), Color.Transparent), light, size.maxDimension * .72f))
-        // A soft wide rim plus a crisp highlight makes the changing silhouette readable.
-        drawPath(path, Brush.linearGradient(listOf(accent.copy(.26f), Color.Transparent, warm.copy(.22f))), style = Stroke(5.dp.toPx()))
-        drawPath(path, Brush.linearGradient(listOf(Color.White.copy(.56f), Color.White.copy(.06f), warm.copy(.4f)),
-            p * 2f, Offset(w, h) + p * 2f), style = Stroke(1.35.dp.toPx()))
+        drawPath(rim, Brush.verticalGradient(listOf(Color.White.copy(.105f), Color.White.copy(.035f))))
+        val light = Offset(cx, cy) + p * 1.1f
+        drawPath(rim, Brush.radialGradient(
+            listOf(Color.White.copy(.12f + .12f * k), Color.Transparent),
+            light, size.maxDimension * .68f
+        ))
+        if (v > 0f) drawPath(rim, Brush.linearGradient(
+            listOf(accent.copy(.28f * v), accent.copy(.08f * v), warm.copy(.16f * v))
+        ), style = Stroke(1.2.dp.toPx()))
+        drawPath(rim, Brush.linearGradient(
+            listOf(Color.White.copy(.48f), Color.White.copy(.08f), warm.copy(.24f)),
+            p * 1.2f, Offset(w, h) + p * 1.2f
+        ), style = Stroke(1.15.dp.toPx()))
+        drawContent()
     }.graphicsLayer {
-        translationX = pull.value.x * .48f
-        translationY = pull.value.y * .48f
+        translationX = pull.value.x * .22f
+        translationY = pull.value.y * .22f
     }
 }
