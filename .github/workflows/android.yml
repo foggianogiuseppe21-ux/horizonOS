@@ -16,6 +16,28 @@ jobs:
         uses: actions/checkout@v4
       - name: Extract HORIZON OS onboarding v4
         run: unzip -o HorizonOS-onboarding-v4.zip -d .
+      - name: Use text fallback for missing wordmark asset
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/horizonos/launcher/Intro.kt")
+          s = p.read_text()
+          old = '''            Image(painterResource(R.drawable.wordmark), "HORIZON OS", Modifier.width(260.dp)
+                .graphicsLayer { alpha = phase(.62f, .72f); scaleX = 1.08f - .08f * phase(.62f, .82f) }
+                .drawWithContent {
+                    val half = size.width / 2 * phase(.62f, .8f)
+                    clipRect(left = size.width / 2 - half, right = size.width / 2 + half) { this@drawWithContent.drawContent() }
+                })'''
+          new = '''            Text("HORIZON OS", Modifier.width(260.dp)
+                .graphicsLayer { alpha = phase(.62f, .72f); scaleX = 1.08f - .08f * phase(.62f, .82f) }
+                .drawWithContent {
+                    val half = size.width / 2 * phase(.62f, .8f)
+                    clipRect(left = size.width / 2 - half, right = size.width / 2 + half) { this@drawWithContent.drawContent() }
+                }, color = Color.White, fontSize = 30.sp, textAlign = TextAlign.Center)'''
+          if old not in s:
+              raise SystemExit("Expected wordmark block was not found; refusing to patch.")
+          p.write_text(s.replace(old, new, 1))
+          PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
